@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright 2026 maurorcn
+
 summary: Launch a workshop with the openviking SDK and verify setup
 
 prepare: |

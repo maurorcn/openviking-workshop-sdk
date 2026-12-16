@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright 2026 maurorcn
 # Unit entry point: injects the model credentials systemd loaded from the
 # connected secret plugs and starts the server on the tunnel slot's port.
 # An unconnected plug leaves its credential empty and the server refuses to

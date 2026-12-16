@@ -4,3 +4,6 @@
 # spread reuse state
 tests/.spread-reuse.yaml
 openviking_amd64_ubuntu@24.04.sdk
+
+# local agent state
+.commandcode/

@@ -11,7 +11,7 @@ name: dev
 base: ubuntu@24.04
 sdks:
   - name: openviking-cli
-    channel: latest/stable
+    channel: latest/edge
   - name: system
     plugs:
       openviking-api:
@@ -34,6 +34,17 @@ sdks:
 ```
 
 This demonstrates the two tunnel slots reaching the host and the `system` secret slots the model credentials are read from.
+
+## Channels
+
+Only channels with a published revision can be used in a workshop definition; the reference workshop above uses `latest/edge` for that reason. Check the current state with `sdk info openviking-cli`.
+
+| Channel | Version | Build | Base | Rev | Size |
+|---|---|---|---|---|---|
+| `latest/stable` | - | - | - | - | - |
+| `latest/candidate` | - | - | - | - | - |
+| `latest/beta` | - | - | - | - | - |
+| `latest/edge` | 0.1.0 | 2026-12-16 | ubuntu@24.04 | 1 | 281.43MB |
 
 ## Using the SDK
 
@@ -130,4 +141,6 @@ All contributions, including code, documentation updates, and issue reports, are
 
 ## License and copyright
 
-The SDK installs OpenViking, which is licensed AGPL-3.0, © Volcano Engine and the OpenViking contributors; the Agent Plugins package is Apache-2.0. See [LICENSING.md](https://github.com/volcengine/OpenViking/blob/main/LICENSING.md) upstream.
+Copyright 2026 maurorcn.
+
+The SDK definition, hooks, wrappers and tests in this repository are licensed under GPL-3.0-only; see [LICENSE](LICENSE). The agent skills under `.agents/skills/` are GPL-3.0-only, © Canonical Ltd. The SDK installs OpenViking, which is licensed AGPL-3.0, © Volcano Engine and the OpenViking contributors; the Agent Plugins package is Apache-2.0. See [LICENSING.md](https://github.com/volcengine/OpenViking/blob/main/LICENSING.md) upstream.
