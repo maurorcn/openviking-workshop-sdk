@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+if output=$(curl -fsS -m 3 http://127.0.0.1:1933/ready 2>&1); then
+  workshopctl set-health okay
+  exit 0
+fi
+
+# The server only starts once both model credentials are connected, so an
+# unconnected plug is a normal state for a fresh workshop: report the SDK as
+# healthy once the installation itself is verified.
+status_file="/run/user/$(id -u workshop)/openviking/status"
+if [[ -f "$status_file" ]] && grep -q '^missing-credentials' "$status_file"; then
+  if sudo -u workshop --login openviking-server --version >/dev/null 2>&1 &&
+    sudo -u workshop --login ov --version >/dev/null 2>&1; then
+    workshopctl set-health okay
+    exit 0
+  fi
+  workshopctl set-health error --code=install-broken \
+    "openviking binaries do not run and the server is down: $output"
+  exit 0
+fi
+
+workshopctl set-health waiting --code=server-starting \
+  "openviking-server is not ready yet: $output"

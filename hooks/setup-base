@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+apt-get update
+eatmydata apt-get install nodejs npm curl ca-certificates
+
+cat <<EOF >/etc/profile.d/openviking.sh
+export OPENVIKING_URL="http://127.0.0.1:1933"
+export OPENVIKING_MCP_URL="http://127.0.0.1:1933/mcp"
+export OPENVIKING_CONFIG_FILE="/home/workshop/.openviking/ov.conf"
+export OPENVIKING_CLI_CONFIG_FILE="/home/workshop/.openviking/ovcli.conf"
+export OPENVIKING_AGENT_PLUGINS="$SDK/agent-plugins"
+EOF
+
+ln -sfn "$SDK/wrapper/openviking-server" /usr/local/bin/openviking-server
+ln -sfn "$SDK/wrapper/ov" /usr/local/bin/ov
+
+unit=/etc/systemd/system/openviking.service
+install -D --mode=644 "$SDK/services/openviking.service" "$unit"
+sed -i \
+  -e "s|@SDK_SYSTEMD_SECRET_SOCKET@|${SDK_SYSTEMD_SECRET_SOCKET}|g" \
+  -e "s|@SDK@|${SDK}|g" \
+  "$unit"
+systemctl daemon-reload
+systemctl enable openviking.service

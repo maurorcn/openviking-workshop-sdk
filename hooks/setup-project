@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+
+config_dir="$HOME/.openviking"
+mkdir -p "$config_dir/data"
+chmod 700 "$config_dir"
+
+if [[ ! -f "$config_dir/ov.conf" ]]; then
+  install -m 600 "$SDK/etc/ov.conf" "$config_dir/ov.conf"
+fi
+
+if [[ ! -f "$config_dir/ovcli.conf" ]]; then
+  printf '{\n  "url": "http://127.0.0.1:1933"\n}\n' >"$config_dir/ovcli.conf"
+  chmod 600 "$config_dir/ovcli.conf"
+fi
+
+if [[ ! -f "$config_dir/ovcli.settings.conf" ]]; then
+  printf '{\n  "language": "en"\n}\n' >"$config_dir/ovcli.settings.conf"
+  chmod 600 "$config_dir/ovcli.settings.conf"
+fi
+
+sudo systemctl start openviking.service

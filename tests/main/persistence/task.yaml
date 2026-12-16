@@ -1,0 +1,19 @@
+summary: Configuration and data under ~/.openviking survive a refresh
+
+prepare: |
+  envsubst '${BASE}' <workshop.yaml.in >workshop.yaml
+  workshop launch
+
+restore: |
+  workshop remove || true
+
+execute: |
+  workshop exec -- bash -lc 'echo persisted > "$HOME/.openviking/persistence-marker"'
+  # An unchanged definition makes refresh a no-op, so change a resource to
+  # force the workshop to be rebuilt around the mount.
+  sed -i '1a memory: 2GiB' workshop.yaml
+  workshop refresh
+  workshop exec -- bash -lc 'cat "$HOME/.openviking/persistence-marker"' | MATCH '^persisted$'
+
+debug: |
+  workshop exec -- bash -lc 'ls -la "$HOME/.openviking"' || true

@@ -1,0 +1,102 @@
+name: openviking-cli
+adopt-info: openviking
+base: ubuntu@24.04
+title: OpenViking
+summary: Context database for AI agents, with HTTP API and MCP endpoints
+description: |
+  This SDK provides the OpenViking context database for AI agents: the
+  self-hosted server with its HTTP API and MCP endpoint, the ov CLI, and the
+  Agent Plugins package that connects coding agents to it. Configuration and
+  data under ~/.openviking are persisted on the host to keep memories,
+  resources and skills across workshop updates.
+license: AGPL-3.0-only
+source-code: https://github.com/volcengine/OpenViking
+website: https://openviking.ai
+issues: https://github.com/volcengine/OpenViking/issues
+platforms:
+  amd64:
+  arm64:
+
+plugs:
+  config:
+    interface: mount
+    workshop-target: /home/workshop/.openviking
+    mode: 0o700
+  models:
+    interface: mount
+    workshop-target: /home/workshop/.cache/openviking
+  embedding-api-key:
+    interface: secret
+  vlm-api-key:
+    interface: secret
+
+slots:
+  openviking-api:
+    interface: tunnel
+    endpoint: 127.0.0.1:1933
+  openviking-mcp:
+    interface: tunnel
+    endpoint: 127.0.0.1:1933
+
+parts:
+  openviking:
+    plugin: uv
+    source: .
+    build-snaps:
+      - astral-uv
+    build-environment:
+      - UV_PYTHON_DOWNLOADS: "manual"
+      - UV_PYTHON_PREFERENCE: "managed"
+    build-packages:
+      - curl
+      - ca-certificates
+    override-pull: |
+      VERSION=$(cat "$CRAFT_PROJECT_DIR/VERSION")
+      craftctl set version="$VERSION"
+    override-build: |
+      UPSTREAM=$(cat "$CRAFT_PROJECT_DIR/UPSTREAM_VERSION")
+      export UV_PYTHON_INSTALL_DIR="$CRAFT_PART_INSTALL/python-runtime"
+      uv python install 3.13
+      PYTHON=$(uv python find 3.13)
+      # The uv plugin's own venv step rewrites bin/python* to a snap-internal
+      # path that is dead inside a workshop, so the venv is built by hand.
+      uv venv --seed --allow-existing --relocatable --python "$PYTHON" "$CRAFT_PART_INSTALL"
+      PYTHON_REL=$(realpath --relative-to="$CRAFT_PART_INSTALL/bin" "$PYTHON")
+      ln -snf "$PYTHON_REL" "$CRAFT_PART_INSTALL/bin/python"
+      ln -snf python "$CRAFT_PART_INSTALL/bin/python3"
+      ln -snf python "$CRAFT_PART_INSTALL/bin/python3.13"
+      VIRTUAL_ENV="$CRAFT_PART_INSTALL" UV_LINK_MODE=copy \
+        uv pip install "openviking==$UPSTREAM"
+  agent-plugins:
+    plugin: nil
+    build-packages:
+      - git
+      - ca-certificates
+    override-pull: |
+      UPSTREAM=$(cat "$CRAFT_PROJECT_DIR/UPSTREAM_VERSION")
+      git clone --depth 1 --branch "v$UPSTREAM" --filter=blob:none --sparse \
+        https://github.com/volcengine/OpenViking.git .
+      git sparse-checkout set agent-plugins
+    override-build: |
+      mkdir -p "$CRAFT_PART_INSTALL/agent-plugins"
+      cp -a "$CRAFT_PART_SRC/agent-plugins/." "$CRAFT_PART_INSTALL/agent-plugins/"
+  services:
+    plugin: dump
+    source: services
+    source-type: local
+    organize:
+      openviking.service: services/openviking.service
+  etc:
+    plugin: dump
+    source: etc
+    source-type: local
+    organize:
+      ov.conf: etc/ov.conf
+  wrapper:
+    plugin: dump
+    source: wrapper
+    source-type: local
+    organize:
+      openviking-server: wrapper/openviking-server
+      openviking-service: wrapper/openviking-service
+      ov: wrapper/ov

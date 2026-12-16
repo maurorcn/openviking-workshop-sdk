@@ -1,0 +1,12 @@
+name: test-openviking-cli
+base: ${BASE}
+sdks:
+  - name: try-openviking-cli
+  - name: system
+    plugs:
+      openviking-api:
+        interface: tunnel
+        endpoint: localhost:1933
+      openviking-mcp:
+        interface: tunnel
+        endpoint: localhost:1934

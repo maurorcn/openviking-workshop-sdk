@@ -1,2 +1,133 @@
-# openviking-workshop-sdk
-Openviking Canonical's Workshop SDK
+# OpenViking SDK for Workshop
+
+This SDK provides the OpenViking context database for AI agents inside a workshop: the self-hosted server with its HTTP API and MCP endpoint, the `ov` CLI, and the Agent Plugins package that connects coding agents to it. Configuration and data under `~/.openviking` are persisted on the host to keep memories, resources and skills across workshop updates.
+
+## Reference workshop
+
+A minimal workshop:
+
+```yaml
+name: dev
+base: ubuntu@24.04
+sdks:
+  - name: openviking-cli
+    channel: latest/stable
+  - name: system
+    plugs:
+      openviking-api:
+        interface: tunnel
+        endpoint: localhost:1933
+      openviking-mcp:
+        interface: tunnel
+        endpoint: localhost:1934
+    slots:
+      openviking-embedding-key:
+        interface: secret
+        attributes:
+          service: openviking
+          account: embedding-api-key
+      openviking-vlm-key:
+        interface: secret
+        attributes:
+          service: openviking
+          account: vlm-api-key
+```
+
+This demonstrates the two tunnel slots reaching the host and the `system` secret slots the model credentials are read from.
+
+## Using the SDK
+
+### Prerequisites, project layout
+
+1. Workshop 0.9.8 or later on an LXD container workshop. The SDK is built for `ubuntu@24.04` on `amd64` and `arm64`.
+2. Two model credentials in the host keyring: one for the embedding model, one for the vision-language model (see [Plugs](#plugs-resources-this-sdk-consumes)).
+3. On launch and refresh, `setup-base` installs Node.js (the Agent Plugins MCP proxy needs it), writes `/etc/profile.d/openviking.sh`, puts `openviking-server` and `ov` on `PATH` and installs the `openviking` service; `setup-project` seeds `~/.openviking/ov.conf`, `ovcli.conf` and `ovcli.settings.conf` when they are missing and starts the service.
+
+### Connect the model credentials
+
+The server does not start until both secret plugs are connected: until then the `openviking` service restarts every 30 seconds and the tunnel ports are closed. The SDK reports healthy as soon as its installation is verified, so the workshop reaches `ready` and you can connect the plugs and restart the service.
+
+```bash
+secret-tool store --label="OpenViking embedding key" --collection=default service openviking account embedding-api-key
+secret-tool store --label="OpenViking VLM key" --collection=default service openviking account vlm-api-key
+
+workshop connect dev/openviking-cli:embedding-api-key dev/system:openviking-embedding-key
+workshop connect dev/openviking-cli:vlm-api-key dev/system:openviking-vlm-key
+workshop exec dev -- sudo systemctl restart openviking
+workshop exec dev -- curl -fsS http://127.0.0.1:1933/ready
+```
+
+The seeded `~/.openviking/ov.conf` reads both keys from the environment the service exports and defaults to OpenAI models; edit `provider`, `model` and `api_base` there for another provider. The file lives in the `config` mount, so the edit survives refreshes. If the service does not come up, `workshop exec dev -- sudo journalctl -u openviking -n 50` shows why.
+
+### Use it from another SDK or agent
+
+Inside the workshop the API is at `http://127.0.0.1:1933` and the MCP endpoint at `http://127.0.0.1:1933/mcp`. A login shell also exports `OPENVIKING_URL`, `OPENVIKING_MCP_URL`, `OPENVIKING_CONFIG_FILE`, `OPENVIKING_CLI_CONFIG_FILE` and `OPENVIKING_AGENT_PLUGINS`, so other SDKs and agents need no wiring:
+
+```bash
+workshop exec dev -- bash -lc 'ov ls viking://'
+workshop exec dev -- bash -lc 'curl -fsS -X POST "$OPENVIKING_MCP_URL" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"demo\",\"version\":\"1\"}}}"'
+```
+
+Agents that load Agent Plugins 1.0 packages point at `$OPENVIKING_AGENT_PLUGINS`: the package registers the `openviking` MCP server over stdio and ships the memory skills.
+
+From the host, the tunnel slots make the same endpoints reachable at `http://localhost:1933` and `http://localhost:1934/mcp` once the `system` plugs above are declared. Reaching the server from other machines needs `server.root_api_key` in `ov.conf` and a manual `workshop connect`, because a non-loopback plug is never connected automatically.
+
+## Plugs (resources this SDK consumes)
+
+### `config`
+
+* Interface: `mount`
+* Workshop target: `/home/workshop/.openviking`
+* Purpose: keeps `ov.conf`, `ovcli.conf`, the context data and the logs across workshop updates.
+
+### `models`
+
+* Interface: `mount`
+* Workshop target: `/home/workshop/.cache/openviking`
+* Purpose: keeps downloaded models, such as the local embedding model, across workshop updates.
+
+### `embedding-api-key`
+
+* Interface: `secret`
+* Purpose: the API key of the embedding model. The service reads it with systemd `LoadCredential=`, so the key never enters the SDK or a file it writes. Connect it by hand as shown above.
+
+### `vlm-api-key`
+
+* Interface: `secret`
+* Purpose: the API key of the vision-language model, delivered the same way.
+
+## Slots (resources this SDK provides)
+
+### `openviking-api`
+
+* Interface: `tunnel`
+* Endpoint: `127.0.0.1:1933`
+* Purpose: the HTTP API and Web Studio of the server. Add a plug of the same name to the `system` SDK to reach it from the host.
+
+### `openviking-mcp`
+
+* Interface: `tunnel`
+* Endpoint: `127.0.0.1:1933`
+* Purpose: the MCP endpoint served at `/mcp` on the same port, so host MCP clients can use a port of their own.
+
+## Documentation and guidance
+
+* [OpenViking documentation](https://docs.openviking.ai/)
+* [Server deployment](https://docs.openviking.ai/en/guides/03-deployment)
+* [MCP tools and protocol](https://docs.openviking.ai/en/guides/06-mcp-integration)
+* [Workshop SDK documentation](https://ubuntu.com/workshop/docs/)
+
+## Community and support
+
+* [OpenViking on GitHub](https://github.com/volcengine/OpenViking)
+* Please review our [Code of Conduct](https://ubuntu.com/community/ethos/code-of-conduct) before participating.
+
+## Contributions
+
+All contributions, including code, documentation updates, and issue reports, are welcome!
+
+* Open issues or pull requests on this repository.
+
+## License and copyright
+
+The SDK installs OpenViking, which is licensed AGPL-3.0, © Volcano Engine and the OpenViking contributors; the Agent Plugins package is Apache-2.0. See [LICENSING.md](https://github.com/volcengine/OpenViking/blob/main/LICENSING.md) upstream.

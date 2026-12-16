@@ -1,0 +1,22 @@
+summary: The packaged server answers on the API and MCP tunnel slots
+
+prepare: |
+  envsubst '${BASE}' <workshop.yaml.in >workshop.yaml
+  workshop launch
+
+restore: |
+  workshop remove || true
+
+execute: |
+  # The unit needs the model credentials from the secret plugs and a runner
+  # has no keyring, so the server is started by hand with placeholder keys to
+  # exercise the packaged runtime and both tunnels.
+  workshop exec -- bash -lc 'sudo systemctl stop openviking || true'
+  workshop exec -- bash -lc 'systemd-run --user --unit=openviking-probe --setenv=OPENVIKING_EMBEDDING_API_KEY=placeholder --setenv=OPENVIKING_VLM_API_KEY=placeholder openviking-server --config "$HOME/.openviking/ov.conf" --host 127.0.0.1 --port 1933'
+  workshop exec -- bash -lc 'curl -fsS --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:1933/health' | MATCH '"healthy":true'
+  curl -fsS --retry 5 --retry-connrefused --retry-delay 2 http://localhost:1933/health | MATCH '"healthy":true'
+  curl -fsS -X POST http://localhost:1934/mcp -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"spread","version":"1"}}}' | MATCH '"serverInfo"'
+
+debug: |
+  workshop exec -- bash -lc 'journalctl --user -u openviking-probe --no-pager -n 30' || true
+  workshop connections --all || true

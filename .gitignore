@@ -1,0 +1,6 @@
+# sdkcraft build artifacts
+*.sdk
+
+# spread reuse state
+tests/.spread-reuse.yaml
+openviking_amd64_ubuntu@24.04.sdk

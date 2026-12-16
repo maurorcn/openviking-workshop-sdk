@@ -1,0 +1,22 @@
+summary: Launch a workshop with the openviking SDK and verify setup
+
+prepare: |
+  envsubst '${BASE}' <workshop.yaml.in >workshop.yaml
+  workshop launch
+
+restore: |
+  workshop remove || true
+
+execute: |
+  EXPECTED_REGEX="${EXPECTED_VERSION//./\\.}"
+  workshop exec -- bash -lc 'openviking-server --version' | MATCH "openviking-server $EXPECTED_REGEX"
+  workshop exec -- bash -lc 'ov --version' | MATCH "openviking $EXPECTED_REGEX"
+  workshop exec -- bash -lc 'systemctl is-enabled openviking' | MATCH '^enabled$'
+  workshop exec -- bash -lc 'test -f "$HOME/.openviking/ov.conf" && test -f "$HOME/.openviking/ovcli.conf" && test -f "$HOME/.openviking/ovcli.settings.conf"'
+  workshop exec -- bash -lc 'printf %s "$OPENVIKING_URL"' | MATCH '^http://127\.0\.0\.1:1933$'
+  workshop exec -- bash -lc 'printf %s "$OPENVIKING_MCP_URL"' | MATCH '^http://127\.0\.0\.1:1933/mcp$'
+  workshop exec -- bash -lc 'test -f "$OPENVIKING_AGENT_PLUGINS/plugin.json" && test -f "$OPENVIKING_AGENT_PLUGINS/servers/mcp-proxy.mjs" && node --version'
+  workshop info | MATCH 'status:\s+ready'
+
+debug: |
+  workshop exec -- bash -lc 'echo PATH=$PATH; sudo systemctl status openviking --no-pager' || true
