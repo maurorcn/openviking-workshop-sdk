@@ -11,6 +11,17 @@ if [[ ! -f "$config_dir/ov.conf" ]]; then
   install -m 600 "$SDK/etc/ov.conf" "$config_dir/ov.conf"
 fi
 
+project_config_dir=/project/.openviking
+if mkdir -p "$project_config_dir" 2>/dev/null; then
+  chmod 700 "$project_config_dir" 2>/dev/null || true
+  if [[ ! -f "$project_config_dir/ov.conf" ]] &&
+    ! install -m 600 "$SDK/etc/ov.conf" "$project_config_dir/ov.conf" 2>/dev/null; then
+    echo "openviking: cannot write $project_config_dir/ov.conf; using ~/.openviking/ov.conf" >&2
+  fi
+else
+  echo "openviking: cannot create $project_config_dir; using ~/.openviking/ov.conf" >&2
+fi
+
 if [[ ! -f "$config_dir/ovcli.conf" ]]; then
   printf '{\n  "url": "http://127.0.0.1:1933"\n}\n' >"$config_dir/ovcli.conf"
   chmod 600 "$config_dir/ovcli.conf"

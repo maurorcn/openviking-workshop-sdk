@@ -1,6 +1,6 @@
 # OpenViking SDK for Workshop
 
-This SDK provides the OpenViking context database for AI agents inside a workshop: the self-hosted server with its HTTP API and MCP endpoint, the `ov` CLI, and the Agent Plugins package that connects coding agents to it. Configuration and data under `~/.openviking` are persisted on the host to keep memories, resources and skills across workshop updates.
+This SDK provides the OpenViking context database for AI agents inside a workshop: the self-hosted server with its HTTP API and MCP endpoint, the `ov` CLI, and the Agent Plugins package that connects coding agents to it. Configuration and data under `~/.openviking` — and the project's `.openviking/ov.conf`, when present — are persisted on the host to keep memories, resources and skills across workshop updates.
 
 ## Reference workshop
 
@@ -44,19 +44,19 @@ Only channels with a published revision can be used in a workshop definition; th
 | `latest/stable` | - | - | - | - | - |
 | `latest/candidate` | - | - | - | - | - |
 | `latest/beta` | - | - | - | - | - |
-| `latest/edge` | 0.1.0 | 2026-12-16 | ubuntu@24.04 | 1 | 281.43MB |
+| `latest/edge` | 0.2.0 | 2026-12-16 | ubuntu@24.04 | 2 | 281.42MB |
 
 ## Using the SDK
 
 ### Prerequisites, project layout
 
 1. Workshop 0.9.8 or later on an LXD container workshop. The SDK is built for `ubuntu@24.04` on `amd64` and `arm64`.
-2. Two model credentials in the host keyring: one for the embedding model, one for the vision-language model (see [Plugs](#plugs-resources-this-sdk-consumes)).
-3. On launch and refresh, `setup-base` installs Node.js (the Agent Plugins MCP proxy needs it), writes `/etc/profile.d/openviking.sh`, puts `openviking-server` and `ov` on `PATH` and installs the `openviking` service; `setup-project` seeds `~/.openviking/ov.conf`, `ovcli.conf` and `ovcli.settings.conf` when they are missing and starts the service.
+2. Two model credentials in the host keyring for the default configuration: one for the embedding model, one for the vision-language model (see [Connect the model credentials](#connect-the-model-credentials)).
+3. On launch and refresh, `setup-base` installs Node.js (the Agent Plugins MCP proxy needs it), writes `/etc/profile.d/openviking.sh`, puts `openviking-server` and `ov` on `PATH` and installs the `openviking` service; `setup-project` seeds the model configuration in `/project/.openviking/ov.conf` and `~/.openviking/ov.conf`, the CLI files in `~/.openviking/`, and starts the service.
 
 ### Connect the model credentials
 
-The server does not start until both secret plugs are connected: until then the `openviking` service restarts every 30 seconds and the tunnel ports are closed. The SDK reports healthy as soon as its installation is verified, so the workshop reaches `ready` and you can connect the plugs and restart the service.
+With the seeded configuration, which references `${OPENVIKING_EMBEDDING_API_KEY}` and `${OPENVIKING_VLM_API_KEY}`, the server does not start until both secret plugs are connected: until then the `openviking` service restarts every 30 seconds and the tunnel ports are closed. A configuration that carries its own keys, or a keyless provider, starts without them. The SDK reports healthy as soon as its installation is verified, so the workshop reaches `ready` and you can connect the plugs and restart the service.
 
 ```bash
 secret-tool store --label="OpenViking embedding key" --collection=default service openviking account embedding-api-key
@@ -68,7 +68,11 @@ workshop exec dev -- sudo systemctl restart openviking
 workshop exec dev -- curl -fsS http://127.0.0.1:1933/ready
 ```
 
-The seeded `~/.openviking/ov.conf` reads both keys from the environment the service exports and defaults to OpenAI models; edit `provider`, `model` and `api_base` there for another provider. The file lives in the `config` mount, so the edit survives refreshes. If the service does not come up, `workshop exec dev -- sudo journalctl -u openviking -n 50` shows why.
+The seeded `ov.conf` reads both keys from the environment the service exports and defaults to OpenAI models; see [Model configuration](#model-configuration). If the service does not come up, `workshop exec dev -- sudo journalctl -u openviking -n 50` shows why.
+
+### Model configuration
+
+`setup-project` seeds the model configuration from the OpenAI template on first launch, in two places: `/project/.openviking/ov.conf` (your project's copy) and `~/.openviking/ov.conf` (persisted in the `config` mount). The service and `OPENVIKING_CONFIG_FILE` use the project file when it exists and fall back to the home file otherwise (also when the project directory is not writable). Both read the keys from the environment the service exports, so `${OPENVIKING_EMBEDDING_API_KEY}` and `${OPENVIKING_VLM_API_KEY}` stay off disk; edit `provider`, `model`, `api_base` and `dimension` there for another provider. Only the `${...}` references present in the config are required, so dropping them — with a keyless provider or a literal key — starts the server without the secret plugs. Commit the project file to share a provider with the team, or add `.openviking/` to the project's `.gitignore`.
 
 ### Use it from another SDK or agent
 

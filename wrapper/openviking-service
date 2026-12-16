@@ -3,21 +3,35 @@
 # Copyright 2026 maurorcn
 # Unit entry point: injects the model credentials systemd loaded from the
 # connected secret plugs and starts the server on the tunnel slot's port.
-# An unconnected plug leaves its credential empty and the server refuses to
-# start, so the unit exits and systemd retries until both plugs are connected.
+# Only the credentials the configuration references are required, so a config
+# with its own keys or a keyless provider starts without the plugs; when one
+# is missing the unit exits and systemd retries until the plug is connected.
 set -euo pipefail
 
 sdk_dir=$(dirname "$(dirname "$(readlink -f "$0")")")
 state_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/openviking"
 mkdir -p "$state_dir" 2>/dev/null || true
 
-missing=""
+config="${OPENVIKING_CONFIG_FILE:-}"
+if [[ -z "$config" ]]; then
+  if [[ -f /project/.openviking/ov.conf ]]; then
+    config=/project/.openviking/ov.conf
+  else
+    config="$HOME/.openviking/ov.conf"
+  fi
+fi
+
 for plug in embedding-api-key vlm-api-key; do
   file="${CREDENTIALS_DIRECTORY:-}/openviking-cli.$plug"
   if [[ -s "$file" ]]; then
     export "OPENVIKING_$(tr 'a-z-' 'A-Z_' <<<"$plug")=$(<"$file")"
-  else
-    missing="$missing $plug"
+  fi
+done
+
+missing=""
+for var in OPENVIKING_EMBEDDING_API_KEY OPENVIKING_VLM_API_KEY; do
+  if grep -q "\${$var}" "$config" 2>/dev/null && [[ -z "${!var:-}" ]]; then
+    missing="$missing $var"
   fi
 done
 
@@ -30,6 +44,6 @@ fi
 
 printf 'starting\n' >"$state_dir/status" 2>/dev/null || true
 exec "$sdk_dir/bin/python" "$sdk_dir/bin/openviking-server" \
-  --config "${OPENVIKING_CONFIG_FILE:-$HOME/.openviking/ov.conf}" \
+  --config "$config" \
   --host 127.0.0.1 \
   --port 1933

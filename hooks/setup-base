@@ -9,7 +9,11 @@ eatmydata apt-get install nodejs npm curl ca-certificates
 cat <<EOF >/etc/profile.d/openviking.sh
 export OPENVIKING_URL="http://127.0.0.1:1933"
 export OPENVIKING_MCP_URL="http://127.0.0.1:1933/mcp"
-export OPENVIKING_CONFIG_FILE="/home/workshop/.openviking/ov.conf"
+if [ -f /project/.openviking/ov.conf ]; then
+  export OPENVIKING_CONFIG_FILE="/project/.openviking/ov.conf"
+else
+  export OPENVIKING_CONFIG_FILE="/home/workshop/.openviking/ov.conf"
+fi
 export OPENVIKING_CLI_CONFIG_FILE="/home/workshop/.openviking/ovcli.conf"
 export OPENVIKING_AGENT_PLUGINS="$SDK/agent-plugins"
 EOF
