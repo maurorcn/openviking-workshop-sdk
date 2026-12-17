@@ -87,6 +87,16 @@ Agents that load Agent Plugins 1.0 packages point at `$OPENVIKING_AGENT_PLUGINS`
 
 From the host, the tunnel slots make the same endpoints reachable at `http://localhost:1933` and `http://localhost:1934/mcp` once the `system` plugs above are declared. Reaching the server from other machines needs `server.root_api_key` in `ov.conf` and a manual `workshop connect`, because a non-loopback plug is never connected automatically.
 
+### Web Studio and TUI
+
+The `openviking-api` tunnel puts the Web Studio on the host at `http://localhost:1933/studio/`; point it at `http://localhost:1933` and it connects to the workshop server:
+
+![OpenViking Studio connected to http://localhost:1933](docs/studio-connect.png)
+
+Inside the workshop, `ov tui` opens the terminal explorer against the same server:
+
+![ov tui in the workshop shell](docs/ov-tui.png)
+
 ## Plugs (resources this SDK consumes)
 
 ### `config`
